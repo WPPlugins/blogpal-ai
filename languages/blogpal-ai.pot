@@ -1,0 +1,182 @@
+# Copyright (C) 2026 Epic Twelve Studios
+# This file is distributed under the same license as the BlogPal AI plugin.
+msgid ""
+msgstr ""
+"Project-Id-Version: BlogPal AI 2.4.0\n"
+"Report-Msgid-Bugs-To: https://blogpal.ai\n"
+"POT-Creation-Date: 2026-08-21 21:45+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"X-Domain: blogpal-ai\n"
+
+#. translators: %d: number of articles missing a featured image
+#: admin/class-admin.php:129
+#, php-format
+msgid "%d recent article was published without a featured image (image generation was busy)."
+msgid_plural "%d recent articles were published without a featured image (image generation was busy)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: admin/class-admin.php:137
+msgid "Add one by editing:"
+msgstr ""
+
+#: admin/class-admin.php:305
+msgid "Already have a license key? Paste it here:"
+msgstr ""
+
+#: admin/class-admin.php:88
+msgid "Autopilot is on, but WordPress's built-in scheduler does not appear to be running reliably on this site (common on low-traffic sites). Articles may publish late or not at all until a visitor or a real server cron triggers it."
+msgstr ""
+
+#: admin/class-admin.php:59
+msgid "BlogPal AI connects to the BlogPal service (blogpal.ai). Once connected, your site URL and license key are sent to verify your plan and to fetch, publish, and confirm articles; the titles of articles it publishes are recorded, and if WooCommerce is active your product catalog is sent daily. A free or paid account is required."
+msgstr ""
+
+#: admin/class-admin.php:45
+msgid "BlogPal AI is installed. Start free or connect a plan to begin publishing."
+msgstr ""
+
+#: admin/class-admin.php:299
+msgid "Click below to sign in and start free (1 article a month, no card), or connect a paid plan. You set up and manage everything in your BlogPal account. Opens in a new tab."
+msgstr ""
+
+#: admin/class-admin.php:276
+msgid "Connected"
+msgstr ""
+
+#: admin/class-admin.php:218
+msgid "Connected to BlogPal. This site is now linked to your account."
+msgstr ""
+
+#: admin/class-admin.php:282
+msgid "Connection"
+msgstr ""
+
+#: admin/class-admin.php:294
+msgid "Disconnect this site"
+msgstr ""
+
+#: admin/class-admin.php:290
+msgid "Disconnect this site from BlogPal? It will stop publishing here until you reconnect. Your articles and your account are not affected."
+msgstr ""
+
+#: admin/class-admin.php:47
+msgid "Dismiss"
+msgstr ""
+
+#: blogpal-ai.php:212
+msgid "Every Minute (BlogPal AI)"
+msgstr ""
+
+#: admin/class-admin.php:46
+msgid "Get started"
+msgstr ""
+
+#: admin/class-admin.php:298
+msgid "Get started with BlogPal"
+msgstr ""
+
+#: admin/class-admin.php:201
+msgid "I could not reach BlogPal to finish connecting. Please try again."
+msgstr ""
+
+#: admin/class-admin.php:187
+msgid "I could not verify that connection. Please try connecting again."
+msgstr ""
+
+#: admin/class-admin.php:341
+msgid "I saved that key but could not verify it. Please double-check it, or use Start free or connect above."
+msgstr ""
+
+#: admin/class-admin.php:89
+msgid "If that happens, ask your host to enable a real WordPress cron."
+msgstr ""
+
+#: admin/class-admin.php:286
+msgid "License key"
+msgstr ""
+
+#: admin/class-admin.php:339
+msgid "License saved and verified."
+msgstr ""
+
+#. translators: %s: the subscription plan name, for example Pro or Agency.
+#: admin/class-admin.php:338
+#, php-format
+msgid "License saved and verified. You are on the %s plan."
+msgstr ""
+
+#: admin/class-admin.php:277
+msgid "Manage everything in your BlogPal account"
+msgstr ""
+
+#: admin/class-admin.php:293
+msgid "Move this site to a different account, or stop using BlogPal here."
+msgstr ""
+
+#: admin/class-admin.php:279
+msgid "Open your BlogPal dashboard"
+msgstr ""
+
+#: admin/class-admin.php:280
+msgid "Plan:"
+msgstr ""
+
+#: admin/class-admin.php:52
+#: admin/class-admin.php:301
+msgid "Privacy Policy"
+msgstr ""
+
+#: admin/class-admin.php:272
+msgid "Reactivate"
+msgstr ""
+
+#: admin/class-admin.php:307
+msgid "Save key"
+msgstr ""
+
+#: admin/class-admin.php:300
+msgid "Start free or connect"
+msgstr ""
+
+#: admin/class-admin.php:51
+#: admin/class-admin.php:301
+msgid "Terms"
+msgstr ""
+
+#: admin/class-admin.php:225
+msgid "That connection did not go through. Please try again."
+msgstr ""
+
+#: admin/class-admin.php:376
+msgid "This site has been disconnected from BlogPal. You can connect again any time."
+msgstr ""
+
+#: admin/class-admin.php:64
+#: admin/class-admin.php:322
+#: admin/class-admin.php:348
+msgid "Unauthorized"
+msgstr ""
+
+#: admin/class-admin.php:288
+msgid "Update"
+msgstr ""
+
+#: admin/class-admin.php:270
+msgid "Update payment method"
+msgstr ""
+
+#: admin/class-admin.php:278
+msgid "Your articles, schedule, business profile, SEO strategy, competitors, and keywords all live in your account. There is nothing to set up here, the plugin just publishes what your account tells it to."
+msgstr ""
+
+#: admin/class-admin.php:270
+msgid "Your last payment did not go through, so publishing is paused."
+msgstr ""
+
+#: admin/class-admin.php:272
+msgid "Your plan is cancelled, so publishing is paused."
+msgstr ""
