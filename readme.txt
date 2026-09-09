@@ -4,7 +4,7 @@ Tags: seo, content, blog, ai, woocommerce
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.4.0
+Stable tag: 2.4.1
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,10 @@ What is sent to the service, when, and why:
 
 == Changelog ==
 
+= 2.4.1 =
+* Refreshed the plugin screen with BlogPal branding, brand colors, and clearer wording.
+* Fixed the BlogPal icon in the WordPress admin menu so it displays correctly.
+
 = 2.4.0 =
 * All plugin identifiers now use the blogpal_ prefix (functions, classes, options, post meta, cron events, table). Existing data is migrated automatically on update.
 * The "connect your site" notice shows only on the Dashboard and Plugins screens and can be dismissed permanently.
@@ -94,6 +98,9 @@ What is sent to the service, when, and why:
 * Plugin updates are delivered through WordPress.org.
 
 == Upgrade Notice ==
+
+= 2.4.1 =
+A fresh, on-brand plugin screen. No action needed; your connection and settings are kept.
 
 = 2.4.0 =
 Internal rename to the blogpal_ prefix with automatic data migration. No action needed; your connection and settings are kept.

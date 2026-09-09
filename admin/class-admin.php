@@ -56,7 +56,7 @@ class BlogPal_Admin {
 
     /** The one data-disclosure sentence shown wherever the user can start a connection. Matches readme.txt. */
     private function disclosure_text() {
-        return __( 'BlogPal AI connects to the BlogPal service (blogpal.ai). Once connected, your site URL and license key are sent to verify your plan and to fetch, publish, and confirm articles; the titles of articles it publishes are recorded, and if WooCommerce is active your product catalog is sent daily. A free or paid account is required.', 'blogpal-ai' );
+        return __( 'BlogPal AI connects to the BlogPal service (blogpal.ai) to write and publish your articles. It sends your site address, license key, article titles, and (if you use WooCommerce) your product catalog. A free or paid account is required.', 'blogpal-ai' );
     }
 
     /** admin-post handler: remembers the dismissal per user, then returns to where the user was. */
@@ -228,6 +228,15 @@ class BlogPal_Admin {
         wp_safe_redirect( $redirect ); exit;
     }
 
+    /**
+     * The left-menu icon: the BlogPal owl as a single-color SVG data URI. WordPress shows menu icons
+     * in the admin menu grey and keeps this crisp at any zoom; the old PNG was a faint, mostly
+     * transparent image that WordPress could not recolor, so it was invisible on the dark menu.
+     */
+    private function menu_icon() {
+        return 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NjIuNCAzNjIuMyI+PHBhdGggZmlsbD0iI2E3YWFhZCIgZD0iTTQyMy42LDI4My43Yy0xMCwzMi0zMSw1My41LTYyLjEsNjUuNC0xNC45LDUuNy0zMC4xLDguNS00Ni4yLDEwLjEtMjYuMSwyLjYtNTEuNiwzLjItNzgsMy4yLTI1LjEsMC00OS40LS44LTc0LjItMy41LTUyLjgtNS43LTk0LjEtMjguNS0xMDkuNC04MS44LDExLTkuOSwxNC43LTI0LjEsMTcuOC0zOC40LDQuMS0yMy40LDQuMi00Ny4xLDAtNzAuNS0yLjEtOS40LTQuNS0xOC4xLTkuMi0yNi4yLTMuMS01LjYtNy0xMC4zLTEzLjEtMTMsMi44LTE0LjgsOC45LTI4LjEsMTkuMy0zOS4xLTEuMy0yMi42LTIuNy00NS44LjktNjgsMi4xLTEyLjIsNy44LTI0LDIwLjQtMjEuMyw0LjIuOSw3LjksMywxMS42LDUuMiwxMi45LDcuNiwyNS41LDE0LjksMzkuMiwyMS4yLDE0LjQsNi42LDI4LjksMTAuMSw0NS4xLDkuMiwzNi4zLTIuMSw3Mi0yLjEsMTA4LjQtLjUsOS43LjQsMTguNS0uOCwyNy41LTMuOSwxMS44LTQsMjIuNC05LjQsMzMuMi0xNS41bDI1LjEtMTQuMWM4LjItNC42LDE3LjQtMS4xLDIxLjIsNy40LDMuMyw3LjMsNC42LDE1LDUuMywyMy4yLDEuNiwxOS4xLjcsMzcuOS0uNCw1Ny4yLDE3LjIsMTcuNCwyMC45LDQwLjMsMjQuNSw2NCw0LjQsMzkuMSw0LjYsOTIuNi03LDEyOS45aDBaTTMwNC4zLDMwNC42bDMyLTMuOCwxNC4xLTQuMmM5LjktMy43LDE2LjktMTEsMjAuNS0yMSwzLjgtMTAuMyw1LjctMjAuOSw2LjUtMzIuMSwxLjgtMjMuNCwxLjgtNDYuNiwwLTcwLS45LTExLjQtMi43LTIyLjItNi41LTMyLjctMy41LTkuNy0xMC0xNi45LTE5LjUtMjAuNi03LjYtMy0xNS4zLTQuNi0yMy42LTUuNi0xOS40LTIuNC0zOC40LTMuMi01OC0zLjJoLTUyLjNjLTE2LjYsMC0zMi42LjgtNDksMi43LTguMywxLTE2LjEsMi41LTIzLjksNS4yLTEwLjQsMy42LTE3LjgsMTEtMjEuNSwyMS40cy01LjYsMjEuNC02LjQsMzIuOWMtMS43LDI0LTEuOCw0Ny43LDAsNzEuNy44LDEwLjQsMi44LDIwLjIsNi4yLDI5LjgsMy42LDEwLjIsMTAuOCwxNy41LDIwLjcsMjEuNSw3LjQsMi45LDE0LjcsNSwyMi43LDUuOGwyMS42LDIuMmMzOC43LDIuMSw3NywyLDExNi4xLDBoMFogTTUzLjMsMjY0LjhjLTcuNywxMS0yMyw4LjEtMzMtMS41LTYuNy02LjQtMTEuMy0xNC42LTE0LjMtMjMuNi03LjUtMjEuOS03LjktNDUuNS0xLjUtNjcuNyw0LjgtMTYuNiwxNS41LTM0LjYsMzMuMi0zNi40LDYuNy0uNywxMi40LDEuOSwxNi4xLDcuNiwxNiwyMy45LDE1LjgsNjguNSw5LjgsOTYuOC0xLjksOS4yLTUuMiwxNy41LTEwLjMsMjQuOGgwWk0zNi4zLDIzMS41YzUuNC0xOC41LDUuNi0zOC4xLS4yLTU2LjQtMS41LTQuOC0zLjktOS03LjQtMTIuMi0zLjYtMy4zLTguNy0zLjEtMTIsLjMtMy41LDMuNy01LjcsOC4xLTcuMiwxMy4yLTQuOSwxNy01LjEsMzUuMi0uOCw1Mi40LDIuMSw4LjMsNi45LDE4LjYsMTQuNCwxOC4yLDYuMy0uMywxMS4yLTguNSwxMy4yLTE1LjVoMFogTTQ2MC42LDE4Mi42YzQuMSwyMi40LDEuMSw0OC43LTExLjEsNjgtMy40LDUuNC03LjUsMTAuMy0xMy43LDEzLjQsNi4zLTQxLjksNS4zLTgxLjEtLjctMTIyLjgsMTQsNi45LDIyLjgsMjYuNywyNS41LDQxLjRoMFogTTI2LjQsMTc1LjNjMTIuMSwxNS4yLDcsNjAuMS00LjQsNTktNS40LS41LTguMi05LjgtOS41LTE2LjctMS45LTEwLjUtMS41LTIxLjEuOC0zMS40LDEuMi01LjUsNC43LTEyLjUsOC43LTEyLjgsMS40LDAsMy40LjUsNC41LDEuOWgwWiBNMzIxLjEsMjIxLjVjLTMsNi42LTkuMSwxMC44LTE1LjEsMTEuNi03LjIuOS0xMy45LTEuOS0xOC4yLTcuOC02LjItOC41LTYuMy0yMC40LS43LTI5LjIsMy44LTYsMTAuMi05LjMsMTYuOS05LDYuNS4yLDEyLjYsNCwxNi4xLDEwLDQuMiw3LjMsNC42LDE2LjUuOSwyNC40aDBaIE0yMDYuNywyMjUuOGMtMy44LDUtOS4yLDcuNC0xNC42LDcuNS01LjguMS0xMS40LTIuMy0xNS4zLTcuMS02LjktOC40LTcuMy0yMC43LTEuNS0yOS45LDMuNS01LjQsOS4xLTguNywxNS05LjEsNi41LS40LDEyLjUsMi4zLDE2LjYsNy44LDYuNyw4LjgsNi43LDIxLjctLjIsMzAuOGgwWiIvPjwvc3ZnPg==';
+    }
+
     public function add_menu() {
         // The plugin is a THIN CONNECTOR. ALL configuration (articles, schedule, business profile,
         // SEO strategy, competitors, keywords, billing) lives in the blogpal.ai account, for every
@@ -239,7 +248,7 @@ class BlogPal_Admin {
             'manage_options',
             'blogpal-ai',
             array( $this, 'render_connect_page' ),
-            BLOGPAL_URL . 'assets/images/menu-icon.png',
+            $this->menu_icon(),
             30
         );
     }
@@ -260,8 +269,9 @@ class BlogPal_Admin {
         $cn = get_transient( 'blogpal_connect_notice' );
         if ( $cn ) { delete_transient( 'blogpal_connect_notice' ); }
         $post_url = admin_url( 'admin-post.php' );
+        $logo     = BLOGPAL_URL . 'assets/images/logo_header.png';
         ?>
-        <div class="wrap">
+        <div class="wrap blogpal-connect">
             <h1>BlogPal AI</h1>
             <?php if ( $cn ) : ?>
                 <div class="notice <?php echo ! empty( $cn['ok'] ) ? 'notice-success' : 'notice-error'; ?>" style="margin:14px 0;padding:12px 16px"><p style="margin:0"><?php echo esc_html( $cn['msg'] ); ?></p></div>
@@ -271,50 +281,79 @@ class BlogPal_Admin {
             <?php elseif ( $cancelled ) : ?>
                 <div class="notice notice-warning" style="margin:14px 0;padding:12px 16px"><p style="margin:0"><strong><?php esc_html_e( 'Your plan is cancelled, so publishing is paused.', 'blogpal-ai' ); ?></strong> <a href="https://blogpal.ai/account/billing" target="_blank" rel="noopener"><?php esc_html_e( 'Reactivate', 'blogpal-ai' ); ?> &rarr;</a></p></div>
             <?php endif; ?>
-            <div style="max-width:640px;background:#fff;border:1px solid #dcdcde;border-radius:10px;padding:26px;margin-top:14px">
-                <?php if ( $connected ) : ?>
-                    <div style="display:inline-flex;align-items:center;gap:8px;background:#e9f9ef;color:#16a34a;font-weight:600;font-size:13px;padding:5px 12px;border-radius:20px">&#10003; <?php esc_html_e( 'Connected', 'blogpal-ai' ); ?></div>
-                    <h2 style="margin:16px 0 6px;font-size:20px"><?php esc_html_e( 'Manage everything in your BlogPal account', 'blogpal-ai' ); ?></h2>
-                    <p style="font-size:14px;color:#50575e;line-height:1.6;margin:0 0 18px"><?php esc_html_e( 'Your articles, schedule, business profile, SEO strategy, competitors, and keywords all live in your account. There is nothing to set up here, the plugin just publishes what your account tells it to.', 'blogpal-ai' ); ?></p>
-                    <a href="<?php echo esc_url( 'https://blogpal.ai/account/open?lk=' . rawurlencode( $key ) ); ?>" target="_blank" rel="noopener" class="button button-primary button-hero" style="text-decoration:none"><?php esc_html_e( 'Open your BlogPal dashboard', 'blogpal-ai' ); ?> &rarr;</a>
-                    <?php if ( $plan ) : ?><p style="font-size:13px;color:#787c82;margin-top:14px"><?php esc_html_e( 'Plan:', 'blogpal-ai' ); ?> <strong><?php echo esc_html( $plan ); ?></strong></p><?php endif; ?>
-                    <div style="margin-top:18px;border-top:1px solid #f0f0f1;padding-top:14px">
-                        <p style="font-size:13px;color:#787c82;margin:0 0 2px;font-weight:600"><?php esc_html_e( 'Connection', 'blogpal-ai' ); ?></p>
-                        <form method="post" action="<?php echo esc_url( $post_url ); ?>" style="margin-top:12px">
+            <div class="bpa-card">
+                <div class="bpa-accent"></div>
+                <div class="bpa-body">
+                    <img class="bpa-logo" src="<?php echo esc_url( $logo ); ?>" alt="BlogPal AI">
+                    <?php if ( $connected ) : ?>
+                        <div class="bpa-badge">&#10003; <?php esc_html_e( 'Connected', 'blogpal-ai' ); ?></div>
+                        <div class="bpa-h" style="margin-top:14px"><?php esc_html_e( 'You&rsquo;re all set', 'blogpal-ai' ); ?></div>
+                        <p class="bpa-sub"><?php esc_html_e( 'Your articles, schedule, business profile, and everything else live in your BlogPal account. There&rsquo;s nothing to set up here, I just publish what your account tells me to.', 'blogpal-ai' ); ?></p>
+                        <a href="<?php echo esc_url( 'https://blogpal.ai/account/open?lk=' . rawurlencode( $key ) ); ?>" target="_blank" rel="noopener" class="bpa-btn"><?php esc_html_e( 'Open your BlogPal dashboard', 'blogpal-ai' ); ?> &rarr;</a>
+                        <?php if ( $plan ) : ?><p style="font-size:13px;color:#787c82;margin-top:14px"><?php esc_html_e( 'Plan:', 'blogpal-ai' ); ?> <strong><?php echo esc_html( $plan ); ?></strong></p><?php endif; ?>
+                        <div class="bpa-div"></div>
+                        <p class="bpa-keyl" style="font-weight:600"><?php esc_html_e( 'Connection', 'blogpal-ai' ); ?></p>
+                        <form method="post" action="<?php echo esc_url( $post_url ); ?>" style="margin-top:10px">
                             <input type="hidden" name="action" value="blogpal_save_license">
                             <?php wp_nonce_field( 'blogpal_save_license' ); ?>
-                            <p style="font-size:13px;color:#787c82;margin:0 0 6px"><?php esc_html_e( 'License key', 'blogpal-ai' ); ?></p>
-                            <input type="text" name="license_key" value="<?php echo esc_attr( $key ); ?>" class="regular-text" style="max-width:420px">
-                            <p style="margin-top:10px"><button type="submit" class="button"><?php esc_html_e( 'Update', 'blogpal-ai' ); ?></button></p>
+                            <p class="bpa-keyl"><?php esc_html_e( 'License key', 'blogpal-ai' ); ?></p>
+                            <input type="text" name="license_key" value="<?php echo esc_attr( $key ); ?>" class="bpa-in">
+                            <p style="margin-top:11px"><button type="submit" class="button bpa-ghost"><?php esc_html_e( 'Update', 'blogpal-ai' ); ?></button></p>
                         </form>
-                        <form method="post" action="<?php echo esc_url( $post_url ); ?>" style="margin-top:16px;border-top:1px solid #f0f0f1;padding-top:14px" onsubmit="return confirm('<?php echo esc_js( __( 'Disconnect this site from BlogPal? It will stop publishing here until you reconnect. Your articles and your account are not affected.', 'blogpal-ai' ) ); ?>');">
+                        <form method="post" action="<?php echo esc_url( $post_url ); ?>" style="margin-top:16px;border-top:1px solid #efeaf9;padding-top:14px" onsubmit="return confirm('<?php echo esc_js( __( 'Disconnect this site from BlogPal? It will stop publishing here until you reconnect. Your articles and your account are not affected.', 'blogpal-ai' ) ); ?>');">
                             <input type="hidden" name="action" value="blogpal_disconnect">
                             <?php wp_nonce_field( 'blogpal_disconnect' ); ?>
-                            <p style="font-size:13px;color:#787c82;margin:0 0 8px"><?php esc_html_e( 'Move this site to a different account, or stop using BlogPal here.', 'blogpal-ai' ); ?></p>
-                            <button type="submit" class="button" style="color:#b32d2e;border-color:#b32d2e"><?php esc_html_e( 'Disconnect this site', 'blogpal-ai' ); ?></button>
+                            <p class="bpa-keyl" style="margin-bottom:8px"><?php esc_html_e( 'Move this site to a different account, or stop using BlogPal here.', 'blogpal-ai' ); ?></p>
+                            <button type="submit" class="button bpa-danger"><?php esc_html_e( 'Disconnect this site', 'blogpal-ai' ); ?></button>
                         </form>
-                    </div>
-                <?php else : ?>
-                    <h2 style="margin:0 0 6px;font-size:20px"><?php esc_html_e( 'Get started with BlogPal', 'blogpal-ai' ); ?></h2>
-                    <p style="font-size:14px;color:#50575e;line-height:1.6;margin:0 0 18px"><?php esc_html_e( 'Click below to sign in and start free (1 article a month, no card), or connect a paid plan. You set up and manage everything in your BlogPal account. Opens in a new tab.', 'blogpal-ai' ); ?></p>
-                    <a href="<?php echo esc_url( $this->connect_url() ); ?>" target="_blank" rel="noopener" class="button button-primary button-hero" style="text-decoration:none">&#129417; <?php esc_html_e( 'Start free or connect', 'blogpal-ai' ); ?></a>
-                    <p style="font-size:12px;color:#646970;line-height:1.5;margin:14px 0 0"><?php echo esc_html( $this->disclosure_text() ); ?> <a href="https://blogpal.ai/terms" target="_blank" rel="noopener"><?php esc_html_e( 'Terms', 'blogpal-ai' ); ?></a> &middot; <a href="https://blogpal.ai/privacy" target="_blank" rel="noopener"><?php esc_html_e( 'Privacy Policy', 'blogpal-ai' ); ?></a></p>
-                    <form method="post" action="<?php echo esc_url( $post_url ); ?>" style="margin-top:20px;border-top:1px solid #f0f0f1;padding-top:16px">
-                        <input type="hidden" name="action" value="blogpal_save_license">
-                        <?php wp_nonce_field( 'blogpal_save_license' ); ?>
-                        <p style="font-size:13px;color:#787c82;margin:0 0 6px"><?php esc_html_e( 'Already have a license key? Paste it here:', 'blogpal-ai' ); ?></p>
-                        <input type="text" name="license_key" value="<?php echo esc_attr( $key ); ?>" class="regular-text" placeholder="BPA-..." style="max-width:420px">
-                        <p style="margin-top:10px"><button type="submit" class="button"><?php esc_html_e( 'Save key', 'blogpal-ai' ); ?></button></p>
-                    </form>
-                <?php endif; ?>
+                    <?php else : ?>
+                        <div class="bpa-h"><?php esc_html_e( 'Let&rsquo;s get your first article', 'blogpal-ai' ); ?></div>
+                        <p class="bpa-sub"><?php esc_html_e( 'It&rsquo;s free to start, no card needed. I&rsquo;ll get to know your business, write your first SEO article, and publish it right here on this site. You set everything up in your BlogPal account, which opens in a new tab.', 'blogpal-ai' ); ?></p>
+                        <a href="<?php echo esc_url( $this->connect_url() ); ?>" target="_blank" rel="noopener" class="bpa-btn"><?php esc_html_e( 'Connect your site', 'blogpal-ai' ); ?> &rarr;</a>
+                        <p class="bpa-disc"><?php echo esc_html( $this->disclosure_text() ); ?> <a href="https://blogpal.ai/terms" target="_blank" rel="noopener"><?php esc_html_e( 'Terms', 'blogpal-ai' ); ?></a> &middot; <a href="https://blogpal.ai/privacy" target="_blank" rel="noopener"><?php esc_html_e( 'Privacy Policy', 'blogpal-ai' ); ?></a></p>
+                        <div class="bpa-div"></div>
+                        <form method="post" action="<?php echo esc_url( $post_url ); ?>">
+                            <input type="hidden" name="action" value="blogpal_save_license">
+                            <?php wp_nonce_field( 'blogpal_save_license' ); ?>
+                            <p class="bpa-keyl"><?php esc_html_e( 'Already have a license key? Paste it here:', 'blogpal-ai' ); ?></p>
+                            <input type="text" name="license_key" value="<?php echo esc_attr( $key ); ?>" class="bpa-in" placeholder="BPA-...">
+                            <p style="margin-top:11px"><button type="submit" class="button bpa-ghost"><?php esc_html_e( 'Save key', 'blogpal-ai' ); ?></button></p>
+                        </form>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
         <?php
     }
 
+    /** Brand styling for the single plugin screen, injected inline on that page only. */
+    private function connect_styles() {
+        return '
+.blogpal-connect .bpa-card{max-width:600px;background:#fff;border:1px solid #e7defc;border-radius:16px;overflow:hidden;box-shadow:0 10px 34px rgba(30,20,70,.10);margin-top:16px}
+.blogpal-connect .bpa-accent{height:5px;background:linear-gradient(90deg,#19A7FF,#6D4AFF 65%,#8B3DFF)}
+.blogpal-connect .bpa-body{padding:30px 34px}
+.blogpal-connect .bpa-logo{height:34px;width:auto;display:block;margin-bottom:20px}
+.blogpal-connect .bpa-h{font-size:23px;font-weight:800;letter-spacing:-.01em;margin:0 0 8px;color:#14142b}
+.blogpal-connect .bpa-sub{font-size:14.5px;line-height:1.62;color:#4a4a63;margin:0 0 22px;max-width:470px}
+.blogpal-connect .bpa-btn{display:inline-flex;align-items:center;gap:9px;background:linear-gradient(135deg,#19A7FF,#6D4AFF 68%,#8B3DFF);color:#fff;font-weight:700;font-size:15.5px;padding:14px 28px;border-radius:12px;text-decoration:none;box-shadow:0 8px 20px rgba(109,74,255,.30)}
+.blogpal-connect .bpa-btn:hover,.blogpal-connect .bpa-btn:focus{color:#fff;box-shadow:0 10px 26px rgba(109,74,255,.42)}
+.blogpal-connect .bpa-disc{font-size:12px;line-height:1.55;color:#7a7a90;margin:16px 0 0;max-width:480px}
+.blogpal-connect .bpa-disc a{color:#6D4AFF;text-decoration:none;font-weight:600}
+.blogpal-connect .bpa-div{height:1px;background:#efeaf9;margin:24px 0 20px}
+.blogpal-connect .bpa-keyl{font-size:13px;color:#7a7a90;margin:0 0 8px}
+.blogpal-connect .bpa-in{max-width:320px;width:100%;padding:10px 13px;border:1px solid #d9d1ee;border-radius:10px;font-size:14px}
+.blogpal-connect .bpa-badge{display:inline-flex;align-items:center;gap:8px;background:#e9f9ef;color:#16a34a;font-weight:600;font-size:13px;padding:5px 12px;border-radius:20px}
+.blogpal-connect .bpa-ghost{background:#fff;border:1px solid #cbc0ea;color:#6D4AFF;font-weight:600;border-radius:9px}
+.blogpal-connect .bpa-danger{background:#fff;border:1px solid #e3b1b1;color:#b32d2e;border-radius:9px}
+';
+    }
+
     public function enqueue( $hook ) {
         if ( in_array( $hook, array( 'index.php', 'plugins.php' ), true ) && $this->should_show_connect_notice() ) {
             wp_enqueue_script( 'blogpal-admin-notice', BLOGPAL_URL . 'assets/js/admin-notice.js', array(), BLOGPAL_VERSION, true );
+        }
+        if ( 'toplevel_page_blogpal-ai' === $hook ) {
+            wp_add_inline_style( 'wp-admin', $this->connect_styles() );
         }
     }
 
