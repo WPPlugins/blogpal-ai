@@ -66,6 +66,7 @@ $blogpal_transient_suffixes = array(
 	'catalog_kick',
 	'competitor_notice',
 	'connect_notice',
+	'first_pending',       // retry flag for a first article that did not land during connect
 	'free_register_tried', // legacy, from the retired keyless free path
 	'update_info',         // legacy, from the retired self-updater
 );

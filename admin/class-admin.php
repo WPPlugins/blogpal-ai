@@ -42,8 +42,8 @@ class BlogPal_Admin {
         $dismiss = wp_nonce_url( admin_url( 'admin-post.php?action=blogpal_dismiss_notice' ), 'blogpal_dismiss_notice' );
         echo '<div class="notice notice-info is-dismissible blogpal-connect-notice" data-dismiss-url="' . esc_url( $dismiss ) . '" style="padding:12px 16px">'
             . '<div style="display:flex;align-items:center;gap:14px">'
-            . '<p style="margin:0;flex:1">' . esc_html__( 'BlogPal AI is installed. Start free or connect a plan to begin publishing.', 'blogpal-ai' ) . '</p>'
-            . '<a class="button button-primary" href="' . esc_url( $url ) . '">' . esc_html__( 'Get started', 'blogpal-ai' ) . '</a>'
+            . '<p style="margin:0;flex:1">' . esc_html__( 'BlogPal AI is installed. Connect this site to your BlogPal account to start publishing.', 'blogpal-ai' ) . '</p>'
+            . '<a class="button button-primary" href="' . esc_url( $url ) . '">' . esc_html__( 'Connect now', 'blogpal-ai' ) . '</a>'
             . '<a href="' . esc_url( $dismiss ) . '" style="font-size:12px">' . esc_html__( 'Dismiss', 'blogpal-ai' ) . '</a>'
             . '</div>'
             . '<p style="margin:8px 0 0;font-size:12px;color:#646970">'
@@ -149,9 +149,17 @@ class BlogPal_Admin {
      * durable option) that we verify when the browser returns.
      */
     private function connect_url() {
-        $state = wp_generate_password( 24, false );
-        // Stored as a durable OPTION (not a transient) with an explicit 15-minute expiry, so an object
-        // cache like LiteSpeed cannot evict the nonce mid-connect and cause a false "could not verify".
+        // Reuse an unexpired state while a handshake may be in progress: rendering this page again (a
+        // reload, a second tab, the admin notice) used to mint a NEW nonce, so the callback from the
+        // click a moment earlier no longer matched and the user saw "I could not verify that connection".
+        $stored = get_option( 'blogpal_connect_state' );
+        if ( is_array( $stored ) && ! empty( $stored['nonce'] ) && ! empty( $stored['exp'] ) && (int) $stored['exp'] > time() ) {
+            $state = (string) $stored['nonce'];   // an in-flight handshake keeps matching
+        } else {
+            $state = wp_generate_password( 24, false );
+        }
+        // Stored as a durable OPTION (not a transient) with an explicit expiry, so an object cache like LiteSpeed
+        // cannot evict the nonce mid-connect. Rewritten on every render so the link always has a full 15 minutes.
         update_option( 'blogpal_connect_state', array( 'nonce' => $state, 'exp' => time() + 15 * MINUTE_IN_SECONDS ), false );
         $args = array(
             'site'     => get_site_url(),
@@ -210,17 +218,36 @@ class BlogPal_Admin {
             if ( ! empty( $body['release_secret'] ) ) {
                 $settings['release_secret'] = sanitize_text_field( $body['release_secret'] );
             }
+            // The account this site now belongs to, shown on the screen as "Connected as ...".
+            $settings['account_email'] = ! empty( $body['email'] ) ? sanitize_email( $body['email'] ) : '';
             update_option( 'blogpal_settings', $settings );
             delete_option( 'blogpal_disconnected' ); // reconnected
             update_option( 'blogpal_account_connected', 1 ); // drives the connect nag + connect-page state
             delete_transient( 'blogpal_license_status' );
             if ( class_exists( 'BlogPal_Catalog' ) ) BlogPal_Catalog::schedule_soon();
-            set_transient( 'blogpal_connect_notice', array( 'ok' => true, 'msg' => __( 'Connected to BlogPal. This site is now linked to your account.', 'blogpal-ai' ) ), 60 );
-            // After a successful connect, send the user straight into their BlogPal setup wizard (via
-            // /account/open, which routes a not-yet-set-up site into the wizard and a returning one to
-            // the dashboard) rather than leaving them stranded back on WordPress.
-            // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Deliberate off-site redirect to the BlogPal dashboard; wp_safe_redirect() would block it.
-            wp_redirect( 'https://blogpal.ai/account/open?lk=' . rawurlencode( $settings['license_key'] ) ); exit;
+            // A first article written in the account BEFORE the plugin was connected lands here now, as a
+            // draft, instead of waiting for the next cron tick (which low-traffic sites may not run soon).
+            $landed = false;
+            if ( ! empty( $body['pending'] ) && class_exists( 'BlogPal_Generator' ) ) {
+                $before = get_option( 'blogpal_pulled_published', array() );
+                $before = is_array( $before ) ? count( $before ) : 0;
+                try { ( new BlogPal_Generator() )->pull_and_publish(); } catch ( \Throwable $e ) { $landed = false; }
+                $after  = get_option( 'blogpal_pulled_published', array() );
+                $landed = is_array( $after ) && count( $after ) > $before;
+            }
+            $msg = $settings['account_email']
+                /* translators: %s: the email address of the BlogPal account this site is now linked to. */
+                ? sprintf( __( 'Connected as %s. This site is now linked to your BlogPal account.', 'blogpal-ai' ), $settings['account_email'] )
+                : __( 'Connected. This site is now linked to your BlogPal account.', 'blogpal-ai' );
+            if ( $landed ) {
+                $msg .= ' ' . __( 'Your first article is saved here as a draft for you to review.', 'blogpal-ai' );
+            } elseif ( ! empty( $body['pending'] ) ) {
+                $msg .= ' ' . __( 'Your first article is ready and will be saved here as a draft shortly. If it is not under Posts in a few minutes, reload this page.', 'blogpal-ai' );
+                set_transient( 'blogpal_first_pending', 1, 30 * MINUTE_IN_SECONDS );   // render_connect_page retries the pull on each load
+            }
+            // Stay on THIS screen so the result is actually seen (the old redirect to blogpal.ai skipped it).
+            set_transient( 'blogpal_connect_notice', array( 'ok' => true, 'msg' => $msg, 'landed' => $landed ), 60 );
+            wp_safe_redirect( $redirect ); exit;
         } else {
             $msg = ! empty( $body['message'] ) ? sanitize_text_field( $body['message'] ) : __( 'That connection did not go through. Please try again.', 'blogpal-ai' );
             set_transient( 'blogpal_connect_notice', array( 'ok' => false, 'msg' => $msg ), 60 );
@@ -256,12 +283,25 @@ class BlogPal_Admin {
     // The single plugin screen: connect this site, or (once connected) jump to the account where
     // everything is managed. No configuration here by design.
     public function render_connect_page() {
+        // A first article that did not land during the connect (slow host, publish lock busy) is retried on each
+        // load of this screen while the flag stands, so nobody depends on WP-Cron to see it.
+        if ( get_transient( 'blogpal_first_pending' ) && get_option( 'blogpal_account_connected' ) && class_exists( 'BlogPal_Generator' ) ) {
+            $before = get_option( 'blogpal_pulled_published', array() );
+            $before = is_array( $before ) ? count( $before ) : 0;
+            try { ( new BlogPal_Generator() )->pull_and_publish(); } catch ( \Throwable $e ) { $before = -1; }
+            $after = get_option( 'blogpal_pulled_published', array() );
+            if ( $before >= 0 && is_array( $after ) && count( $after ) > $before ) {
+                delete_transient( 'blogpal_first_pending' );
+                set_transient( 'blogpal_connect_notice', array( 'ok' => true, 'msg' => __( 'Your first article is now saved here as a draft.', 'blogpal-ai' ), 'landed' => true ), 60 );
+            }
+        }
         $s       = get_option( 'blogpal_settings', array() );
         $key     = isset( $s['license_key'] ) ? $s['license_key'] : '';
         $license = class_exists( 'BlogPal_License' ) ? BlogPal_License::validate() : array();
         // Connected vs Connect keys off whether the site is linked to an ACCOUNT, not merely whether
         // a (possibly keyless free) license validates, so a fresh install always sees the Connect button.
-        $connected = (bool) get_option( 'blogpal_account_connected' );
+        $connected = (bool) get_option( 'blogpal_account_connected' ) && '' !== trim( (string) $key );
+        $account   = isset( $s['account_email'] ) ? (string) $s['account_email'] : '';
         $status  = isset( $license['status'] ) ? $license['status'] : '';
         $past_due  = ( $status === 'past_due' || $status === 'unpaid' );
         $cancelled = ( $status === 'cancelled' || $status === 'canceled' );
@@ -274,7 +314,7 @@ class BlogPal_Admin {
         <div class="wrap blogpal-connect">
             <h1>BlogPal AI</h1>
             <?php if ( $cn ) : ?>
-                <div class="notice <?php echo ! empty( $cn['ok'] ) ? 'notice-success' : 'notice-error'; ?>" style="margin:14px 0;padding:12px 16px"><p style="margin:0"><?php echo esc_html( $cn['msg'] ); ?></p></div>
+                <div class="notice <?php echo ! empty( $cn['ok'] ) ? 'notice-success' : 'notice-error'; ?>" style="margin:14px 0;padding:12px 16px"><p style="margin:0"><?php echo esc_html( $cn['msg'] ); ?><?php if ( ! empty( $cn['landed'] ) ) : ?> <a href="<?php echo esc_url( admin_url( 'edit.php?post_status=draft&post_type=post' ) ); ?>"><?php esc_html_e( 'See the draft', 'blogpal-ai' ); ?> &rarr;</a><?php endif; ?></p></div>
             <?php endif; ?>
             <?php if ( $past_due ) : ?>
                 <div class="notice notice-error" style="margin:14px 0;padding:12px 16px"><p style="margin:0"><strong><?php esc_html_e( 'Your last payment did not go through, so publishing is paused.', 'blogpal-ai' ); ?></strong> <a href="https://blogpal.ai/account/billing" target="_blank" rel="noopener"><?php esc_html_e( 'Update payment method', 'blogpal-ai' ); ?> &rarr;</a></p></div>
@@ -286,10 +326,10 @@ class BlogPal_Admin {
                 <div class="bpa-body">
                     <img class="bpa-logo" src="<?php echo esc_url( $logo ); ?>" alt="BlogPal AI">
                     <?php if ( $connected ) : ?>
-                        <div class="bpa-badge">&#10003; <?php esc_html_e( 'Connected', 'blogpal-ai' ); ?></div>
+                        <div class="bpa-badge">&#10003; <?php echo $account ? esc_html( sprintf( /* translators: %s: account email */ __( 'Connected as %s', 'blogpal-ai' ), $account ) ) : esc_html__( 'Connected', 'blogpal-ai' ); ?></div>
                         <div class="bpa-h" style="margin-top:14px"><?php esc_html_e( 'You&rsquo;re all set', 'blogpal-ai' ); ?></div>
                         <p class="bpa-sub"><?php esc_html_e( 'Your articles, schedule, business profile, and everything else live in your BlogPal account. There&rsquo;s nothing to set up here, I just publish what your account tells me to.', 'blogpal-ai' ); ?></p>
-                        <a href="<?php echo esc_url( 'https://blogpal.ai/account/open?lk=' . rawurlencode( $key ) ); ?>" target="_blank" rel="noopener" class="bpa-btn"><?php esc_html_e( 'Open your BlogPal dashboard', 'blogpal-ai' ); ?> &rarr;</a>
+                        <a href="<?php echo esc_url( 'https://blogpal.ai/account/open?lk=' . rawurlencode( $key ) ); ?>" class="bpa-btn"><?php esc_html_e( 'Open your BlogPal dashboard', 'blogpal-ai' ); ?> &rarr;</a>
                         <?php if ( $plan ) : ?><p style="font-size:13px;color:#787c82;margin-top:14px"><?php esc_html_e( 'Plan:', 'blogpal-ai' ); ?> <strong><?php echo esc_html( $plan ); ?></strong></p><?php endif; ?>
                         <div class="bpa-div"></div>
                         <p class="bpa-keyl" style="font-weight:600"><?php esc_html_e( 'Connection', 'blogpal-ai' ); ?></p>
@@ -307,9 +347,10 @@ class BlogPal_Admin {
                             <button type="submit" class="button bpa-danger"><?php esc_html_e( 'Disconnect this site', 'blogpal-ai' ); ?></button>
                         </form>
                     <?php else : ?>
-                        <div class="bpa-h"><?php esc_html_e( 'Let&rsquo;s get your first article', 'blogpal-ai' ); ?></div>
-                        <p class="bpa-sub"><?php esc_html_e( 'It&rsquo;s free to start, no card needed. I&rsquo;ll get to know your business, write your first SEO article, and publish it right here on this site. You set everything up in your BlogPal account, which opens in a new tab.', 'blogpal-ai' ); ?></p>
-                        <a href="<?php echo esc_url( $this->connect_url() ); ?>" target="_blank" rel="noopener" class="bpa-btn"><?php esc_html_e( 'Connect your site', 'blogpal-ai' ); ?> &rarr;</a>
+                        <div class="bpa-h"><?php esc_html_e( 'Connect this site to BlogPal', 'blogpal-ai' ); ?></div>
+                        <p class="bpa-sub"><?php esc_html_e( 'If you already set up your account at blogpal.ai, your first article is waiting and lands here as a draft the moment you connect. Sign in with the code I email you if asked, then approve this site.', 'blogpal-ai' ); ?></p>
+                        <a href="<?php echo esc_url( $this->connect_url() ); ?>" class="bpa-btn"><?php esc_html_e( 'Connect your site', 'blogpal-ai' ); ?> &rarr;</a>
+                        <p class="bpa-disc" style="margin-top:12px"><?php esc_html_e( 'New to BlogPal? Start there first: I read your site and write your first SEO article, free, then you come back here and click Connect your site.', 'blogpal-ai' ); ?> <a href="<?php echo esc_url( 'https://blogpal.ai/?site=' . rawurlencode( (string) wp_parse_url( get_site_url(), PHP_URL_HOST ) ) ); ?>"><?php esc_html_e( 'Start free at blogpal.ai', 'blogpal-ai' ); ?> &rarr;</a></p>
                         <p class="bpa-disc"><?php echo esc_html( $this->disclosure_text() ); ?> <a href="https://blogpal.ai/terms" target="_blank" rel="noopener"><?php esc_html_e( 'Terms', 'blogpal-ai' ); ?></a> &middot; <a href="https://blogpal.ai/privacy" target="_blank" rel="noopener"><?php esc_html_e( 'Privacy Policy', 'blogpal-ai' ); ?></a></p>
                         <div class="bpa-div"></div>
                         <form method="post" action="<?php echo esc_url( $post_url ); ?>">
@@ -377,7 +418,7 @@ class BlogPal_Admin {
                 ? sprintf( __( 'License saved and verified. You are on the %s plan.', 'blogpal-ai' ), $plan )
                 : __( 'License saved and verified.', 'blogpal-ai' ) ), 60 );
         } else {
-            set_transient( 'blogpal_connect_notice', array( 'ok' => false, 'msg' => __( 'I saved that key but could not verify it. Please double-check it, or use Start free or connect above.', 'blogpal-ai' ) ), 60 );
+            set_transient( 'blogpal_connect_notice', array( 'ok' => false, 'msg' => __( 'I saved that key but could not verify it. Please double-check it, or click Connect your site above.', 'blogpal-ai' ) ), 60 );
         }
         wp_safe_redirect( admin_url( 'admin.php?page=blogpal-ai' ) );
         exit;
@@ -407,6 +448,7 @@ class BlogPal_Admin {
         // secret, so dropping it here keeps reconnect clean.
         $settings['license_key'] = '';
         $settings['release_secret'] = '';
+        $settings['account_email'] = '';
         update_option( 'blogpal_settings', $settings );
         update_option( 'blogpal_disconnected', 1 );
         delete_option( 'blogpal_account_connected' );
