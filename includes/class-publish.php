@@ -52,6 +52,10 @@ class BlogPal_Publish {
 
     /** Create the post from the pushed article, reusing the same path as the WP-Cron pull. */
     public static function handle( $request ) {
+        // Publishing downloads and resizes two images and can outlast the backend's patience. If it
+        // gives up and closes the connection, PHP would abort this request midway, leaving a created
+        // post with none of its bookkeeping. Finish the work regardless of who is still listening.
+        ignore_user_abort( true );
         $jid     = (string) $request->get_param( 'job_id' );
         $article = $request->get_param( 'article' );
         $pstatus = (string) $request->get_param( 'publish_status' );
@@ -76,6 +80,9 @@ class BlogPal_Publish {
 
     /** Apply a Studio edit to the existing post (HMAC-verified over job_id, same as publish). */
     public static function handle_update( $request ) {
+        // Same reasoning as handle(): an edit that re-syncs the image does the same slow download and
+        // resize work, and must not be abandoned midway leaving the post partly updated.
+        ignore_user_abort( true );
         $jid     = (string) $request->get_param( 'job_id' );
         $pid     = (int) $request->get_param( 'post_id' );
         $purl    = (string) $request->get_param( 'post_url' );

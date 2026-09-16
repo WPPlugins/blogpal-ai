@@ -3,7 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class BlogPal_Poster {
 
-    public function create_post( $article_data, $force_status = null ) {
+    public function create_post( $article_data, $force_status = null, $job_id = '' ) {
         $settings    = get_option( 'blogpal_settings' );
         // A forced status (used by the backend-managed pull path, which always publishes
         // live per the web "Run automatically" choice) overrides the local draft/publish
@@ -25,7 +25,8 @@ class BlogPal_Poster {
                 $article_data['second_image_url'],
                 $clean_title,
                 $article_data['primary_keyword'] ?? '',
-                $article_data['image_filename'] ?? ''
+                $article_data['image_filename'] ?? '',
+                $article_data['second_image_alt'] ?? ''
             );
         }
 
@@ -46,6 +47,15 @@ class BlogPal_Poster {
 
         if ( is_wp_error( $post_id ) ) {
             return false;
+        }
+
+        // Durable proof this job produced a post, written BEFORE the images are sideloaded. Creating
+        // a post downloads and resizes two renders and can take longer than the backend is willing to
+        // wait; when it gives up, PHP kills this request mid-flight. Everything after that point is
+        // lost, so the marker has to be written here, at the earliest possible moment. The connector
+        // pull looks for it and re-acks instead of publishing the same article a second time.
+        if ( '' !== (string) $job_id ) {
+            update_post_meta( $post_id, '_blogpal_job_id', (string) $job_id );
         }
 
         // SEO meta for Yoast, Rank Math, SEOPress (post meta) + AIOSEO (custom table, written below) -- enforcing 60 char title / 160 char description limits
@@ -141,7 +151,8 @@ class BlogPal_Poster {
      * Update an EXISTING post from an article edited in the web dashboard's Article Studio.
      * Mirrors create_post's title / content / slug / SEO-meta handling but uses wp_update_post and
      * PRESERVES the current post status (an edit never silently publishes a draft or vice versa).
-     * Featured image and mid-article image are left untouched (an edit changes text, not the image).
+     * The featured image is left untouched unless an image regeneration asks for it, and the existing
+     * mid-article image is carried across (it lives in the post body, which this rebuilds from the text).
      * Returns the post id on success, false on failure.
      */
     public function update_post( $post_id, $article_data, $publish = false, $sync_image = false ) {
@@ -159,6 +170,10 @@ class BlogPal_Poster {
 
         $body = $this->clean_content( $article_data['content'] );
         $body = $this->strip_duplicate_title( $body, $clean_title );
+        // A saved edit (or an image regeneration) rebuilds the body from the article text, which never
+        // contains the mid-article image: the plugin inserts that itself when the post is first created.
+        // Carry the existing one across, reusing its attachment, so editing never silently removes it.
+        $body = $this->carry_over_mid_image( $body, (string) $existing->post_content );
 
         $post_args = array(
             'ID'           => $post_id,
@@ -353,6 +368,82 @@ class BlogPal_Poster {
      * Registers the wp_head hook that prints stored JSON-LD on single posts.
      * Called once from the main plugin bootstrap.
      */
+    /**
+     * Fill in the parts of the article schema that can only exist once the post is live: its real URL, its
+     * featured image, and its publish and modified dates. The backend builds the schema before the post
+     * exists, so every article shipped without them. Done at OUTPUT time, so already published articles are
+     * corrected too. Any failure returns the stored JSON untouched.
+     */
+    public static function enrich_schema( $json, $post_id ) {
+        $data = json_decode( $json, true );
+        if ( ! is_array( $data ) || empty( $data['@graph'] ) || ! is_array( $data['@graph'] ) ) {
+            return $json;
+        }
+        $url       = get_permalink( $post_id );
+        $img       = get_the_post_thumbnail_url( $post_id, 'full' );
+        $published = get_the_date( 'c', $post_id );
+        $modified  = get_the_modified_date( 'c', $post_id );
+        foreach ( $data['@graph'] as &$node ) {
+            if ( ! is_array( $node ) || empty( $node['@type'] ) || 'Article' !== $node['@type'] ) {
+                continue;
+            }
+            if ( $url ) {
+                $node['url']              = $url;
+                $node['mainEntityOfPage'] = array( '@type' => 'WebPage', '@id' => $url );
+            }
+            if ( $img ) {
+                $node['image'] = array( '@type' => 'ImageObject', 'url' => $img );
+            }
+            if ( $published ) {
+                $node['datePublished'] = $published;
+            }
+            if ( $modified ) {
+                $node['dateModified'] = $modified;
+            }
+        }
+        unset( $node );
+        // A service area saved as one newline or comma separated string reads as a single odd value to a
+        // crawler. Split it back into the list it always was. A proper array is left alone.
+        foreach ( $data['@graph'] as &$other ) {
+            if ( is_array( $other ) && isset( $other['areaServed'] ) && is_string( $other['areaServed'] ) && preg_match( '/[\n,]/', $other['areaServed'] ) ) {
+                $parts = array_values( array_filter( array_map( 'trim', preg_split( '/[\n,]+/', $other['areaServed'] ) ) ) );
+                if ( count( $parts ) > 1 ) {
+                    $other['areaServed'] = $parts;
+                }
+            }
+        }
+        unset( $other );
+        $out = wp_json_encode( $data );
+        return $out ? $out : $json;
+    }
+
+    /**
+     * A WordPress display name is very often the account's email address, and a block theme prints it as the
+     * public byline. Never expose an email address to readers: fall back to the business name from the
+     * plugin settings, then to the site name.
+     */
+    public static function register_author_guard() {
+        $fix = function ( $name ) {
+            if ( ! is_string( $name ) || ! is_email( $name ) ) {
+                return $name;
+            }
+            $settings = get_option( 'blogpal_settings', array() );
+            $business = '';
+            if ( is_array( $settings ) ) {
+                foreach ( array( 'company_name', 'business_name' ) as $key ) {
+                    if ( ! empty( $settings[ $key ] ) ) {
+                        $business = (string) $settings[ $key ];
+                        break;
+                    }
+                }
+            }
+            $fallback = $business ? $business : get_bloginfo( 'name' );
+            return $fallback ? $fallback : $name;
+        };
+        add_filter( 'the_author', $fix, 20 );
+        add_filter( 'get_the_author_display_name', $fix, 20 );
+    }
+
     public static function register_schema_output() {
         add_action( 'wp_head', array( __CLASS__, 'output_schema_head' ), 20 );
     }
@@ -365,6 +456,7 @@ class BlogPal_Poster {
         if ( empty( $schema ) ) {
             return;
         }
+        $schema = self::enrich_schema( $schema, get_queried_object_id() );
         // Escape on output: re-encode with JSON_HEX_TAG (and hex amp/quote/apos)
         // so no string value can contain a literal < or > and break out of the
         // <script> block. Slashes stay escaped (json default), so even </script
@@ -518,7 +610,7 @@ class BlogPal_Poster {
      * midpoint of the article (between top-level paragraphs/sections), so it
      * breaks up long content. Falls back to returning content unchanged on any failure.
      */
-    private function insert_mid_article_image( $content, $image_url, $title, $keyword, $image_filename = '' ) {
+    private function insert_mid_article_image( $content, $image_url, $title, $keyword, $image_filename = '', $alt_text = '' ) {
         // SSRF guard: only sideload images from the allowlisted CDN / first-party hosts.
         if ( ! $this->is_allowed_image_url( $image_url ) ) {
             return $content;
@@ -543,6 +635,7 @@ class BlogPal_Poster {
         $path = wp_parse_url( $image_url, PHP_URL_PATH );
         if ( $path && preg_match( '/\.(jpg|jpeg|png|webp)$/i', $path, $m ) ) $ext = strtolower( $m[1] );
 
+        $this->maybe_downscale( $tmp );
         $file_array = array( 'name' => $slug . '.' . $ext, 'tmp_name' => $tmp );
         $attach_id  = media_handle_sideload( $file_array, 0, $title );
         if ( is_wp_error( $attach_id ) ) {
@@ -553,7 +646,7 @@ class BlogPal_Poster {
         $img_src = wp_get_attachment_image_url( $attach_id, 'large' );
         if ( ! $img_src ) return $content;
 
-        $alt  = esc_attr( $title );
+        $alt  = esc_attr( '' !== trim( (string) $alt_text ) ? $alt_text : $title );
         $html = "\n<figure class=\"wp-block-image size-large\"><img src=\"" . esc_url( $img_src ) . "\" alt=\"" . $alt . "\" class=\"wp-image-" . intval( $attach_id ) . "\" /></figure>\n";
 
         // Find the midpoint by splitting on closing block tags (paragraphs / headings).
@@ -575,6 +668,68 @@ class BlogPal_Poster {
         }
         // Too short to split sensibly: append at the end.
         return $content . $html;
+    }
+
+    /**
+     * Move the mid-article image from the previous post content into a freshly rebuilt body, so an
+     * edit never drops the second image. The existing attachment is reused: nothing is downloaded and
+     * no duplicate lands in the media library.
+     */
+    private function carry_over_mid_image( $new_body, $old_content ) {
+        if ( '' === $new_body || '' === $old_content ) return $new_body;
+        // Defensive: if the new body already carries an image block, leave it alone.
+        if ( preg_match( '/<figure[^>]*wp-block-image/i', $new_body ) ) return $new_body;
+        if ( ! preg_match( '/<figure[^>]*wp-block-image.*?<\/figure>/is', $old_content, $m ) ) return $new_body;
+        $figure = "\n" . $m[0];
+        if ( preg_match_all( '/<\/(p|h2|h3|ul|ol|table|figure)>/i', $new_body, $matches, PREG_OFFSET_CAPTURE ) ) {
+            $closers = $matches[0];
+            $count   = count( $closers );
+            if ( $count >= 4 ) {
+                $mid_index  = intval( floor( $count / 2 ) );
+                $insert_pos = $closers[ $mid_index ][1] + strlen( $closers[ $mid_index ][0] );
+                if ( preg_match( '/<h2[ >]/i', $new_body, $h2m, PREG_OFFSET_CAPTURE, $insert_pos ) ) {
+                    $insert_pos = $h2m[0][1];
+                }
+                return substr( $new_body, 0, $insert_pos ) . $figure . substr( $new_body, $insert_pos );
+            }
+        }
+        return $new_body . $figure;
+    }
+
+    /**
+     * Shrink an oversized generated image BEFORE WordPress imports it, so every size it derives comes from a
+     * sensible original. Renders arrive around 1820 pixels wide and a couple of megabytes, which is the
+     * heaviest thing on an article page. Silently leaves the file alone if the editor is unavailable.
+     */
+    private function maybe_downscale( $tmp, $max_width = 1600 ) {
+        if ( ! is_string( $tmp ) || ! file_exists( $tmp ) ) {
+            return;
+        }
+        if ( ! function_exists( 'wp_get_image_editor' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/image.php';
+        }
+        $editor = wp_get_image_editor( $tmp );
+        if ( is_wp_error( $editor ) ) {
+            return;
+        }
+        $size = $editor->get_size();
+        if ( empty( $size['width'] ) || (int) $size['width'] <= $max_width ) {
+            return;
+        }
+        $mime = wp_get_image_mime( $tmp );
+        $editor->resize( $max_width, null, false );
+        $editor->set_quality( 82 );
+        // NOT save( $tmp ): the editor picks its format from the filename extension, and this temp
+        // file ends in .tmp, so it would write a SEPARATE file and leave the full-size original as
+        // the one that gets imported, plus an orphan on disk. Let it name its own output, then move
+        // that over the temp file so the shrunk image is what is sideloaded and nothing is left.
+        $saved = $editor->save( null, $mime ? $mime : null );
+        if ( is_array( $saved ) && ! empty( $saved['path'] ) && $saved['path'] !== $tmp && file_exists( $saved['path'] ) ) {
+            if ( ! @rename( $saved['path'], $tmp ) ) {
+                @copy( $saved['path'], $tmp );
+                wp_delete_file( $saved['path'] );
+            }
+        }
     }
 
     private function set_featured_image_from_url( $image_url, $post_id, $title, $keyword, $image_filename = '' ) {
@@ -621,6 +776,8 @@ class BlogPal_Poster {
 
         $filename = $slug . '.' . $ext;
 
+        $this->maybe_downscale( $tmp );
+
         $file_array = array(
             'name'     => $filename,
             'tmp_name' => $tmp,
@@ -635,9 +792,18 @@ class BlogPal_Poster {
             return false;
         }
 
-        // Set alt text to primary keyword for SEO
-        if ( $keyword ) {
-            update_post_meta( $attachment_id, '_wp_attachment_image_alt', sanitize_text_field( $keyword ) );
+        // Alt text describes what is actually in the photo. The backend sends a short description built from
+        // the image brief; the post title is the fallback. The bare keyword is never used on its own: that is
+        // keyword stuffing and tells a screen reader nothing about the picture.
+        $alt = (string) get_post_meta( $post_id, '_blogpal_image_alt_suggestions', true );
+        if ( '' === trim( $alt ) ) {
+            $alt = (string) $title;
+        }
+        if ( '' === trim( $alt ) && $keyword ) {
+            $alt = (string) $keyword;
+        }
+        if ( '' !== trim( $alt ) ) {
+            update_post_meta( $attachment_id, '_wp_attachment_image_alt', sanitize_text_field( mb_substr( $alt, 0, 250 ) ) );
         }
 
         return $attachment_id;

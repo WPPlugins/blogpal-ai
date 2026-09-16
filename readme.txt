@@ -4,7 +4,7 @@ Tags: seo, content, blog, ai, woocommerce
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.4.2
+Stable tag: 2.4.3
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -77,6 +77,14 @@ What is sent to the service, when, and why:
 3. The BlogPal dashboard at blogpal.ai, where you set your business profile, competitors, and publishing schedule.
 
 == Changelog ==
+
+
+= 2.4.3 =
+* Fixed: an article could be published twice. If your site took longer than expected to save a post, BlogPal's backup delivery published the same article a second time. Publishing is now recorded before the images are imported, so a slow save can never produce a duplicate.
+* Article images are now actually resized before they are added to your media library, and no leftover temporary file is kept on your server.
+* Editing an article no longer removes its mid-article image. The existing image is kept and its media file is reused, so repeated edits never add a duplicate to your library.
+* Article structured data now includes the post URL, the featured image, the publish date and the modified date. Articles you already published are corrected too.
+* The public byline never shows an email address. It falls back to your business name, then to your site name.
 
 = 2.4.2 =
 * Connecting now happens in the same browser tab, and the WordPress screen shows the result, including which BlogPal account the site is linked to.

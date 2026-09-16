@@ -122,7 +122,7 @@ class BlogPal_Generator {
                 return;
             }
             $article_data = $body['result']['article'];
-            $post_id      = ( new BlogPal_Poster() )->create_post( $article_data );
+            $post_id      = ( new BlogPal_Poster() )->create_post( $article_data, null, $pending['job_id'] );
 
             if ( $post_id ) {
                 $this->ack_job( $pending['job_id'], $post_id );
@@ -221,14 +221,27 @@ class BlogPal_Generator {
             if ( in_array( $jid, $published, true ) ) {
                 return -1; // already published; idempotent no-op (finally still releases the lock)
             }
+            // Durable second check: a previous attempt may have created the post and then been killed
+            // before it could record anything. The post itself carries the job id, so it still counts.
+            if ( $this->post_id_for_job( $jid ) ) {
+                $this->ack_job( $jid, $this->post_id_for_job( $jid ) );
+                return -1;
+            }
             // Fail safe to DRAFT: only an explicit live opt-in publishes. Anything else (including an
             // empty or unknown status) stays a draft, matching the backend default and the draft-first rule.
             $status  = ( $publish_status === 'publish' || $publish_status === 'live' ) ? 'publish' : 'draft';
-            $post_id = ( new BlogPal_Poster() )->create_post( $article, $status );
-            if ( $post_id ) {
-                $published[] = $jid;
-                $published   = array_slice( $published, -200 );
+            // Claim FIRST. If this request is killed during the image sideload, the claim is already
+            // stored, so the pull safety net does not publish the same article again. On failure the
+            // claim is withdrawn below so a genuine failure can still be retried.
+            $published[] = $jid;
+            $published   = array_slice( $published, -200 );
+            update_option( 'blogpal_pulled_published', $published, 'no' );
+            $post_id = ( new BlogPal_Poster() )->create_post( $article, $status, $jid );
+            if ( ! $post_id ) {
+                $published = array_values( array_diff( $published, array( $jid ) ) );
                 update_option( 'blogpal_pulled_published', $published, 'no' );
+            }
+            if ( $post_id ) {
                 $this->log_published_title(
                     $article['title'] ?? 'Article',
                     $article['primary_keyword'] ?? '',
@@ -289,6 +302,20 @@ class BlogPal_Generator {
             return (int) $pid;
         }
         return 0;
+    }
+
+    /**
+     * Has this job already produced a post on this site? Checked against post meta rather than an
+     * option, so it still answers correctly when a publish was interrupted after the post was
+     * created but before any bookkeeping ran. Returns the post id, or 0.
+     */
+    private function post_id_for_job( $job_id ) {
+        $jid = (string) $job_id;
+        if ( '' === $jid ) return 0;
+        $found = get_posts( array( 'post_type' => 'post', 'post_status' => 'any', 'numberposts' => 1,
+            'no_found_rows' => true, 'fields' => 'ids',
+            'meta_key' => '_blogpal_job_id', 'meta_value' => $jid ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- single-row lookup by the plugin's own job id.
+        return empty( $found ) ? 0 : (int) $found[0];
     }
 
     /**
@@ -382,6 +409,8 @@ class BlogPal_Generator {
                 if ( empty( $jid ) || empty( $article ) || empty( $article['title'] ) || empty( $article['content'] ) ) continue;
                 // Already published locally (a prior ack may have been lost): just re-ack, never repost.
                 if ( in_array( $jid, $published, true ) ) { $this->ack_job( $jid ); continue; }
+                $existing = $this->post_id_for_job( $jid );
+                if ( $existing ) { $this->ack_job( $jid, $existing ); continue; }
 
                 // Honor the publish mode chosen on blogpal.ai (Autopilot page): 'publish'/'live' puts
                 // the article live without the owner opening WordPress, anything else saves a draft for
@@ -389,11 +418,16 @@ class BlogPal_Generator {
                 // explicit live opt-in publishes. The backend always sends an explicit status; the draft
                 // default only matters if it is ever missing. Only backend-scheduled articles reach here.
                 $status  = ( isset( $item['publish_status'] ) && ( $item['publish_status'] === 'publish' || $item['publish_status'] === 'live' ) ) ? 'publish' : 'draft';
-                $post_id = ( new BlogPal_Poster() )->create_post( $article, $status );
-                if ( $post_id ) {
-                    $published[] = $jid;
-                    $published   = array_slice( $published, -200 );
+                // Claim FIRST, for the same reason as the push path above.
+                $published[] = $jid;
+                $published   = array_slice( $published, -200 );
+                update_option( 'blogpal_pulled_published', $published, 'no' );
+                $post_id = ( new BlogPal_Poster() )->create_post( $article, $status, $jid );
+                if ( ! $post_id ) {
+                    $published = array_values( array_diff( $published, array( $jid ) ) );
                     update_option( 'blogpal_pulled_published', $published, 'no' );
+                }
+                if ( $post_id ) {
                     $this->log_published_title(
                         $article['title'] ?? 'Article',
                         $article['primary_keyword'] ?? '',
