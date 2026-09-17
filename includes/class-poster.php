@@ -405,8 +405,10 @@ class BlogPal_Poster {
         // A service area saved as one newline or comma separated string reads as a single odd value to a
         // crawler. Split it back into the list it always was. A proper array is left alone.
         foreach ( $data['@graph'] as &$other ) {
-            if ( is_array( $other ) && isset( $other['areaServed'] ) && is_string( $other['areaServed'] ) && preg_match( '/[\n,]/', $other['areaServed'] ) ) {
-                $parts = array_values( array_filter( array_map( 'trim', preg_split( '/[\n,]+/', $other['areaServed'] ) ) ) );
+            if ( is_array( $other ) && isset( $other['areaServed'] ) && is_string( $other['areaServed'] ) && preg_match( '/\n/', $other['areaServed'] ) ) {
+                // Newline only. Splitting on a comma turned "Los Angeles, California" - one place - into two
+                // service areas, publishing somewhere the customer never said they serve.
+                $parts = array_values( array_filter( array_map( 'trim', preg_split( '/\n+/', $other['areaServed'] ) ) ) );
                 if ( count( $parts ) > 1 ) {
                     $other['areaServed'] = $parts;
                 }
@@ -425,6 +427,15 @@ class BlogPal_Poster {
     public static function register_author_guard() {
         $fix = function ( $name ) {
             if ( ! is_string( $name ) || ! is_email( $name ) ) {
+                return $name;
+            }
+            // Never inside wp-admin: the owner has to be able to see who really wrote a post.
+            if ( is_admin() ) {
+                return $name;
+            }
+            // Only on articles BlogPal published. Another author's byline on this site is not ours to rewrite.
+            $pid = get_the_ID();
+            if ( ! $pid || ! get_post_meta( $pid, '_blogpal_job_id', true ) ) {
                 return $name;
             }
             $settings = get_option( 'blogpal_settings', array() );

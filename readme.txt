@@ -4,7 +4,7 @@ Tags: seo, content, blog, ai, woocommerce
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.4.3
+Stable tag: 2.4.4
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,10 @@ What is sent to the service, when, and why:
 
 == Changelog ==
 
+
+= 2.4.4 =
+* The public byline is now only changed on articles BlogPal published, and never inside your WordPress admin, so you can always see who really wrote a post.
+* Your service area is no longer split on commas, so a single place written as "Los Angeles, California" is published as one area rather than two.
 
 = 2.4.3 =
 * Fixed: an article could be published twice. If your site took longer than expected to save a post, BlogPal's backup delivery published the same article a second time. Publishing is now recorded before the images are imported, so a slow save can never produce a duplicate.
