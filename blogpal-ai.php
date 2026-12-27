@@ -3,7 +3,7 @@
  * Plugin Name: BlogPal AI
  * Plugin URI: https://blogpal.ai
  * Description: Automatically generates and publishes SEO-optimized blog articles tailored to your business. Set it once and let it run.
- * Version: 2.4.4
+ * Version: 2.4.5
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Author: Epic Twelve Studios
@@ -16,7 +16,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'BLOGPAL_VERSION', '2.4.4' );
+define( 'BLOGPAL_VERSION', '2.4.5' );
 define( 'BLOGPAL_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BLOGPAL_URL', plugin_dir_url( __FILE__ ) );
 

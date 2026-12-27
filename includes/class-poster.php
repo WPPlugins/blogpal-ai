@@ -100,7 +100,7 @@ class BlogPal_Poster {
         if ( ! empty( $article_data['schema'] ) ) {
             $schema = $this->clean_schema( $article_data['schema'] );
             if ( $schema ) {
-                update_post_meta( $post_id, '_blogpal_schema', $schema );
+                update_post_meta( $post_id, '_blogpal_schema', wp_slash( $schema ) );
             }
         }
         if ( ! empty( $article_data['image_alt_suggestions'] ) ) {

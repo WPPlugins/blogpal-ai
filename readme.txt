@@ -4,7 +4,7 @@ Tags: seo, content, blog, ai, woocommerce
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.4.4
+Stable tag: 2.4.5
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,9 @@ What is sent to the service, when, and why:
 
 == Changelog ==
 
+
+= 2.4.5 =
+* Fixed: the structured data on a new article could be saved damaged, so search engines saw no article details for that post. New articles now store it correctly.
 
 = 2.4.4 =
 * The public byline is now only changed on articles BlogPal published, and never inside your WordPress admin, so you can always see who really wrote a post.
